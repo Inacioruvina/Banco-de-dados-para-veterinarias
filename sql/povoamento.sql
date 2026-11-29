@@ -3,7 +3,7 @@
 -- Execute DEPOIS de ddl_schema.sql e UMA vez por schema criado.
 -- Para recomecar do zero, execute ddl_schema.sql novamente (ele recria tudo).
 -- Os dados sao ficticios.
--- Obs.: a especie usa 'Cao' (sem acento) para casar com querries.sql/operations.py.
+-- Obs.: a especie usa 'Cao' (sem acento) para casar com queries.sql/operations.py.
 -- =============================================================================
 BEGIN;
 

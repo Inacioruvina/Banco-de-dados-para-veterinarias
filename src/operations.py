@@ -68,7 +68,7 @@ def consultas_por_clinica(conexao):
 
 
 # ── 4. Animais vacinados com determinada vacina (SUB QUERY) ────────────
-def find_vaccined_animals(conexao, nome_vacina):
+def find_vaccinated_animals(conexao, nome_vacina):
     """Busca animais vacinados com uma vacina específica (IN + subconsulta)."""
     cursor = conexao.cursor()
 

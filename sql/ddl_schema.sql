@@ -187,7 +187,7 @@ ALTER TABLE cartao_vacina
 
 CREATE INDEX IF NOT EXISTS idx_animal_nome ON animal (nome);
 CREATE INDEX IF NOT EXISTS idx_consulta_data ON consulta (data_de_atendimento);
-CREATE INDEX IF NOT EXISTS idx_cliente_clinica ON cliente (id_clinica)
+CREATE INDEX IF NOT EXISTS idx_cliente_clinica ON cliente (id_clinica);
 
 -- -----------------------------------------------------------------------------
 -- 4. UPDATE condicional com CASE

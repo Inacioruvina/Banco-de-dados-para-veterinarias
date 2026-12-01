@@ -32,8 +32,8 @@ LEFT OUTER JOIN consulta AS c ON a.id_animal = c.id_animal;
 
 
 -- ─────────────────────────────────────────────────────────────────────────────
--- 3. NATURAL JOIN
---    Junção natural entre animal e prontuario (pela coluna id_animal em comum).
+---- 3. NATURAL JOIN
+--    NATURAL JOIN compara id_animal e nome, pois as duas tabelas têm essas colunas em comum.
 -- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     a.nome AS animal,
@@ -201,6 +201,87 @@ SELECT especie, COUNT(*) AS total, AVG(peso) AS peso_medio
 FROM animal
 GROUP BY especie
 HAVING COUNT(*) > 2;
+
+-- 17. SELECT ALL
+-- Lista a espécie de cada animal, mantendo os valores repetidos.
+SELECT ALL especie
+FROM animal
+ORDER BY especie ASC;
+
+-- 18. Filtro por nome, peso e espécie
+SELECT nome, especie, peso
+FROM animal
+WHERE (nome ILIKE 'l%' OR nome ILIKE 't%')
+  AND NOT (peso < 5)
+  AND especie <> 'Ave'
+ORDER BY peso DESC, nome ASC;
+
+-- 19. Prontuários sem alergia registrada
+SELECT a.nome AS animal, p.alergias
+FROM animal AS a
+JOIN prontuario AS p USING (id_animal)
+WHERE p.alergias IS NULL
+ORDER BY a.nome;
+
+-- 20. Prontuários com alergia registrada
+SELECT a.nome AS animal, p.alergias
+FROM animal AS a
+JOIN prontuario AS p USING (id_animal)
+WHERE p.alergias IS NOT NULL
+ORDER BY a.nome;
+
+-- 21. Comparação entre INNER, LEFT, RIGHT e FULL JOIN
+-- A condição de junção só associa às clínicas as consultas de maio de 2025.
+
+-- INNER JOIN: mostra apenas as correspondências.
+SELECT cl.nome AS clinica, c.id_consulta, c.data_de_atendimento
+FROM clinica AS cl
+INNER JOIN consulta AS c
+    ON cl.id_clinica = c.id_clinica
+   AND c.data_de_atendimento BETWEEN DATE '2025-05-01' AND DATE '2025-05-31'
+ORDER BY cl.nome, c.id_consulta;
+
+-- LEFT OUTER JOIN: mantém todas as clínicas.
+SELECT cl.nome AS clinica, c.id_consulta, c.data_de_atendimento
+FROM clinica AS cl
+LEFT OUTER JOIN consulta AS c
+    ON cl.id_clinica = c.id_clinica
+   AND c.data_de_atendimento BETWEEN DATE '2025-05-01' AND DATE '2025-05-31'
+ORDER BY cl.nome, c.id_consulta;
+
+-- RIGHT OUTER JOIN: mantém todas as consultas.
+SELECT cl.nome AS clinica, c.id_consulta, c.data_de_atendimento
+FROM clinica AS cl
+RIGHT OUTER JOIN consulta AS c
+    ON cl.id_clinica = c.id_clinica
+   AND c.data_de_atendimento BETWEEN DATE '2025-05-01' AND DATE '2025-05-31'
+ORDER BY cl.nome, c.id_consulta;
+
+-- FULL OUTER JOIN: mantém as linhas dos dois lados.
+SELECT cl.nome AS clinica, c.id_consulta, c.data_de_atendimento
+FROM clinica AS cl
+FULL OUTER JOIN consulta AS c
+    ON cl.id_clinica = c.id_clinica
+   AND c.data_de_atendimento BETWEEN DATE '2025-05-01' AND DATE '2025-05-31'
+ORDER BY cl.nome, c.id_consulta;
+
+-- 22. CROSS JOIN: combina cada clínica com cada veterinário
+SELECT cl.nome AS clinica, v.nome AS veterinario
+FROM clinica AS cl
+CROSS JOIN veterinario AS v
+ORDER BY cl.nome, v.nome;
+
+-- 23. Resumo de peso por espécie
+SELECT especie,
+       COUNT(*) AS total_animais,
+       MIN(peso) AS menor_peso,
+       MAX(peso) AS maior_peso,
+       AVG(peso) AS peso_medio
+FROM animal
+WHERE peso BETWEEN 5 AND 30
+GROUP BY especie
+HAVING COUNT(*) >= 2
+ORDER BY total_animais DESC, especie ASC;
 
 -- =============================================================================
 -- FIM — 16 cláusulas/comandos exigidos pela avaliação

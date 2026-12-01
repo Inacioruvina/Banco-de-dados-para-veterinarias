@@ -54,6 +54,8 @@ def main():
         print("[6] Buscar animais por faixa de peso")
         print("[7] Relatorio de peso total por cliente")
         print("[8] Lista de especies distintas atendidas")
+        print("[9] Buscar animais por nome")
+        print("[10] Resumo de peso por especie")
         print("[0] Sair")
         print("=" * 30)
 
@@ -169,6 +171,44 @@ def main():
                     for linha in resultados:
                         (especie,) = linha
                         print(f"Especie: {especie}")
+
+            case "9":
+                trecho_nome = input("Digite parte do nome do animal: ").strip()
+                if not trecho_nome:
+                    print("Digite pelo menos um caractere.")
+                    continue
+
+                resultados = operations.buscar_animais_por_nome(conexao, trecho_nome)
+
+                if not resultados:
+                    print("Nenhum animal encontrado.")
+
+                for nome, especie, peso in resultados:
+                    peso_exibido = f"{peso} kg" if peso is not None else "nao informado"
+                    print(f"Nome: {nome} | Especie: {especie} | Peso: {peso_exibido}")
+
+            case "10":
+                peso_min = _ler_float("Digite o peso minimo (kg): ")
+                peso_max = _ler_float("Digite o peso maximo (kg): ")
+                minimo_animais = _ler_int("Digite o minimo de animais por especie: ")
+
+                if not (0 <= peso_min <= peso_max < float("inf")) or minimo_animais < 1:
+                    print("Informe uma faixa de peso valida e pelo menos 1 animal.")
+                    continue
+
+                resultados = operations.resumo_peso_por_especie(
+                    conexao, peso_min, peso_max, minimo_animais
+                )
+
+                if not resultados:
+                    print("Nenhuma especie atende aos filtros informados.")
+
+                for especie, total, menor, maior, media in resultados:
+                    print(
+                        f"Especie: {especie} | Animais: {total} | "
+                        f"Menor: {menor:.2f} kg | Maior: {maior:.2f} kg | "
+                        f"Media: {media:.2f} kg"
+                    )
 
             case "0":
                 print("\nEncerrando o sistema...")

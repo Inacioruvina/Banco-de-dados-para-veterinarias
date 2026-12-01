@@ -168,3 +168,41 @@ def listar_especies_atendidas(conexao):
     return resultados
 
 # ----------------------------------------------------------------------------------------
+
+def buscar_animais_por_nome(conexao, trecho_nome):
+    """Busca animais por uma parte do nome."""
+    sql = """
+        SELECT nome, especie, peso
+        FROM animal
+        WHERE nome ILIKE ?
+        ORDER BY nome ASC, id_animal ASC;
+    """
+
+    cursor = conexao.cursor()
+    try:
+        cursor.execute(sql, (f"%{trecho_nome}%",))
+        return cursor.fetchall()
+    finally:
+        cursor.close()
+
+def resumo_peso_por_especie(conexao, peso_min, peso_max, minimo_animais):
+    """Calcula as estatísticas de peso por espécie dentro da faixa informada."""
+    sql = """
+        SELECT especie,
+               COUNT(*) AS total_animais,
+               MIN(peso) AS menor_peso,
+               MAX(peso) AS maior_peso,
+               AVG(peso) AS peso_medio
+        FROM animal
+        WHERE peso BETWEEN ? AND ?
+        GROUP BY especie
+        HAVING COUNT(*) >= ?
+        ORDER BY total_animais DESC, especie ASC;
+    """
+
+    cursor = conexao.cursor()
+    try:
+        cursor.execute(sql, (peso_min, peso_max, minimo_animais))
+        return cursor.fetchall()
+    finally:
+        cursor.close()

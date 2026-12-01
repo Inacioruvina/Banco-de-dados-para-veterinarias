@@ -54,6 +54,40 @@ AFTER INSERT ON cartao_vacina
 FOR EACH ROW
 EXECUTE FUNCTION fn_atualizar_prontuario_vacina();
 
+-- [AUTOMACAO - CREATE PROCEDURE] Conclui uma consulta registrando diagnostico
+-- e atualizando automaticamente o historico de saude no prontuario do animal
+
+CREATE OR REPLACE PROCEDURE sp_concluir_consulta(
+    IN p_id_consulta INTEGER,
+    IN p_diagnostico TEXT,
+    IN p_observacoes TEXT DEFAULT NULL
+)
+
+LANGUAGE plpgsql
+AS $$
+DECLARE
+    v_id_animal INTEGER;
+BEGIN
+    -- 1. Atualiza a consulta com o diagnóstico e captura o id_animal atendido
+    UPDATE consulta
+    SET diagnostico = p_diagnostico,
+        observacoes = COALESCE(p_observacoes, observacoes)
+    WHERE id_consulta - p_id_consulta
+    RETURNING id_animal INTO v_id_animal;
+    
+    -- 2. Caso a consulta não exista, interrompe com erro claro
+    IF NOT FOUND THEN
+        RAISE EXCEPTION 'Consulta com ID % nao encontrada.', p_id_consulta;
+    END IF;
+
+    -- 3. Anexa o diagnostico ao historico do prontuario do animal
+    UPDATE pronturario 
+    SET historico_saude = CONCAT_WS(' | ', historico_saude, 'Consulta #' || p_id_consulta || ': ' || p_diagnostico)
+    WHERE id_animal = v_id_animal;
+END;
+$$;
+    
+
 
 -- ---------------------------------------------------------------------------
 -- Perfis e controle de acesso
@@ -75,5 +109,7 @@ GRANT SELECT ON vw_agendamentos_resumo TO role_atendente;
 GRANT SELECT, INSERT, UPDATE ON cartao_vacina TO role_veterinario;
 GRANT SELECT, INSERT, UPDATE ON prontuario    TO role_veterinario;
 GRANT SELECT ON vw_prontuario_resumido TO role_veterinario;
+
+GRANT EXECUTE ON PROCEDURE sp_concluir_consulta(INTEGER, TEXT, TEXT) TO role_veterinario;
 
 REVOKE DELETE ON prontuario FROM role_atendente;

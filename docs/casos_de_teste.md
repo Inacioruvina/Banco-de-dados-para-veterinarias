@@ -5,10 +5,10 @@ Este documento registra as validações de integridade, restrições (CHECKS, PK
 ---
 
 ## CT-01: Inserção de Animal com Espécie Inválida (Validação de CHECK)
-* **Objetivo:** Verificar se a restrição `CHECK` na tabela `Animais` impede o cadastro de espécies não autorizadas (ex: aceitar apenas 'Cão', 'Gato').
+* **Objetivo:** Verificar se a restrição `CHECK` na tabela `animal` impede o cadastro de espécies não autorizadas (ex: aceitar apenas 'Cão', 'Gato').
 * **Comando SQL Executado:**
 ```sql
-INSERT INTO Animais (nome, especie, raca, data_nascimento, id_cliente)
+INSERT INTO animal (nome, especie, raca, data_nascimento, id_cliente)
 VALUES ('Piu', 'Papagaio', 'Arara', '2023-01-01', 1);
 ```
 * **Resultado Esperado:** O banco de dados deve rejeitar o comando e retornar erro de violação de restrição de verificação (`check constraint violation`).

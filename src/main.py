@@ -524,7 +524,56 @@ def listar_agendamentos(cursor):
         hora_str = str(r[2])[:5] if r[2] else "--:--"
         print(f"ID #{r[0]} | {r[1]} às {hora_str} | Pet: {r[4]:<12} | Vet: {r[5]:<20} | Motivo: {r[3]}")
     print("=" * 70)
-
+    
+# [AUTOMACAO - CALL PROCEDURE] Conclui a consulta e atualiza o prontuario via Stored Procedure
+def concluir_consulta(cursor):
+    print("\n --Concluir Consulta --")
+    id_consulta = int(input("ID da consulta: "))
+    diagnostico = input("Diagnostigo: ").strip()
+    observacoes = input("Observacoes(Opcional): ").strip() or None
+    
+    if not diagnostico:
+        raise ValueError("O diagnostico nao pode ficar vazio.")
+    
+    sql = "CALL sp_concluir_consulta(?, ?, ?)"
+    cursor.execute(sql, (id_consulta, diagnostico, observacoes))
+    print ("Consulta concluida e prontuario atualizado com sucesso")
+    
+# [DML - UPDATE com case WHEN] Atualiza o status vacinal de uma nimal especifico
+def atualizar_status_vacinas(cursor):
+    print("\n --Atualizar status das vacinas do animal --")
+    id_animal = int(input("ID do animal: "))
+    
+    sql = """
+        UPDATE cartao_vacina
+        SET observacoes = CASE
+            WHEN proxima_dose IS NULL
+                THEN 'Esquema vacinal concluido'
+            WHEN proxima_dose < CURRENT_DATE
+                THEN 'Dose atrasada - reagendar'
+            WHEN proxima_dose > CURRENT_DATE + INTERVAL '30 days'
+                THEN 'Dose proxima - avisar tutor'
+            ELSE 'Vacinacao em dia'
+        
+        END
+        WHERE id_animal = ?
+    """
+    
+    cursor.execute(sql, (id_animal,))
+    if cursor.rowcount == 0:
+        raise ValueError(f"Nenhuma vacina encontrada para o animal com ID {id_animal}.")
+    print(f"{cursor.rowcount} registro(s) de vacina atualizado(s) com sucesso")
+    
+# [DML - DELETE FROM] Cancela/Remove um agendamento específico pelo ID
+def cancelar_agendamento(cursor):
+    print("\n -- Cancelar Agendamento --")
+    id_consulta = int(input("ID da Consulta a cancelar: "))
+    
+    sql = "DELETE FROM consulta WHERE id_consulta = ?"
+    cursor.execute(sql, (id_consulta,))
+    if cursor.rowcount == 0:
+        raise ValueError(f"Consulta com ID {id_consulta} nao encontrada.")
+    print("Agendamento cancelado com sucesso!")
 
 # ── Menu Principal e Loop da Aplicação ───────────────────────────────────
 def menu_principal() -> str:
@@ -538,6 +587,9 @@ def menu_principal() -> str:
     print(" [5] Cadastrar Funcionário / Veterinário")
     print(" [6] Cadastrar Novo Tutor (Cliente)")
     print(" [7] Cadastrar Nova Clínica")
+    print(" [8] Concluir consulta")
+    print(" [9] Atualizar Status de Vacinas do Animal")
+    print(" [10] Cancelar agendamento")
     print(" [0] Sair")
     print("=" * 55)
     return input("Escolha uma opção: ").strip()
@@ -556,7 +608,7 @@ def main():
         while True:
             opcao = menu_principal()
 
-            if opcao in ("1", "2", "4", "5", "6", "7"):
+            if opcao in ("1", "2", "4", "5", "6", "7", "8", "9", "10"):
                 try:
                     if opcao == "1":
                         novo_agendamento(cursor)
@@ -570,6 +622,13 @@ def main():
                         cadastrar_cliente(cursor)
                     elif opcao == "7":
                         cadastrar_clinica(cursor)
+                    elif opcao == "8":
+                        concluir_consulta(cursor)
+                    elif opcao == "9":
+                        atualizar_status_vacinas(cursor)
+                    elif opcao == "10":
+                        cancelar_agendamento(cursor)
+                        
                     conn.commit()
                 except (ValueError, pyodbc.Error) as erro:
                     conn.rollback()

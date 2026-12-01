@@ -70,28 +70,28 @@ def main():
                     print(f"Nenhum animal com peso maior que {peso} kg foi encontrado.")
                 else:
                     for linha in resultados:
-                        nome, especie, raca, p = linha
+                        nome, especie, raca, peso = linha
                         print(
                             f"Nome: {nome} | Especie: {especie} | "
                             f"Raca: {raca} | Peso: {p}kg"
                         )
 
             case "2":
-                idVeterinario = _ler_int(
+                id_veterinario = _ler_int(
                     "Digite o ID do Veterinario que realizou a consulta: "
                 )
-                resultados = operations.list_by_vet(conexao, idVeterinario)
+                resultados = operations.list_by_vet(conexao, id_veterinario)
 
                 if not resultados:
-                    print(f"Veterinario com ID {idVeterinario} nao encontrado.")
+                    print(f"Veterinario com ID {id_veterinario} sem consultas encontradas.")
                 else:
                     for linha in resultados:
-                        dataAtendimento, motivoConsulta, diagnostico, nomeAnimal = linha
+                        data_de_atendimento, motivo_onsulta, diagnostico, nome_animal = linha
                         print("-" * 30)
-                        print(f"Data de atendimento: {dataAtendimento}")
-                        print(f"Motivo da consulta: {motivoConsulta}")
+                        print(f"Data de atendimento: {data_de_atendimento}")
+                        print(f"Motivo da consulta: {motivo_onsulta}")
                         print(f"Diagnostico: {diagnostico}")
-                        print(f"Nome do animal: {nomeAnimal}")
+                        print(f"Nome do animal: {nome_animal}")
 
             case "3":
                 resultados = operations.consultas_por_clinica(conexao)
@@ -100,15 +100,15 @@ def main():
                     print("Sem informacoes de clinicas")
                 else:
                     for linha in resultados:
-                        clId, clNome, totalConsultas = linha
+                        id_clinica, nome_clinica, total_consultas = linha
                         print("-" * 30)
-                        print(f"Id da clinica: {clId}")
-                        print(f"Nome da clinica: {clNome}")
-                        print(f"Total de consultas: {totalConsultas}")
+                        print(f"Id da clinica: {id_clinica}")
+                        print(f"Nome da clinica: {nome_clinica}")
+                        print(f"Total de consultas: {total_consultas}")
 
             case "4":
-                nomeVac = input("Digite o nome da vacina: ").strip()
-                resultados = operations.find_vaccined_animals(conexao, nomeVac)
+                nome_vacina = input("Digite o nome da vacina: ").strip()
+                resultados = operations.find_vaccined_animals(conexao, nome_vacina)
 
                 if not resultados:
                     print("Sem animais com essa vacina")

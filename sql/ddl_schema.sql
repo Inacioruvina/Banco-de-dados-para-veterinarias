@@ -63,7 +63,7 @@ CREATE TABLE veterinario (
 
 -- 2.4 animal
 --     especie aceita 'Cão' (acentuado, usado em povoamento.sql) e 'Cao'
---     (sem acento, usado em querries.sql / operations.py), alem de outras
+--     (sem acento, usado em queries.sql / operations.py), alem de outras
 --     especies comuns, para que o CHECK nao bloqueie os INSERTs dos demais.
 CREATE TABLE animal (
     id_animal           SERIAL PRIMARY KEY,
@@ -161,6 +161,33 @@ ALTER TABLE cartao_vacina
 ALTER TABLE clinica
     ADD CONSTRAINT chk_clinica_nome
     CHECK (char_length(trim(nome)) > 0);
+
+-- 3.5 Restrições UNIQUE (Chaves candidatas: CPF e CRMV nao podem repetir)
+ALTER TABLE cliente
+    ADD CONSTRAINT uq_cliente_cpf UNIQUE (cpf);
+
+ALTER TABLE veterinario
+    ADD CONSTRAINT uq_veterinario_crmv UNIQUE (crmv);
+
+-- 3.6 Integridade Referêncial com ON UPDATE CASCADE e ON DELETE SET NULL
+--  Se um veterinario for desligado (DELETE), o historico da vacina não é
+--  apagado: id_veterinario vira NULL automaticamente
+
+ALTER TABLE cartao_vacina
+    DROP CONSTRAINT IF EXISTS cartao_vacina_id_veterinario_fkey;
+
+ALTER TABLE cartao_vacina
+    ADD CONSTRAINT fk_vacina_veterinario
+    FOREIGN KEY (id_veterinario)
+    REFERENCES veterinario (id_veterinario)
+    ON DELETE SET NULL
+    ON UPDATE CASCADE;
+
+-- 3.7 Índices (CREATE INDEX) para otimizar buscas e filtros frequentes
+
+CREATE INDEX IF NOT EXISTS idx_animal_nome ON animal (nome);
+CREATE INDEX IF NOT EXISTS idx_consulta_data ON consulta (data_de_atendimento);
+CREATE INDEX IF NOT EXISTS idx_cliente_clinica ON cliente (id_clinica);
 
 -- -----------------------------------------------------------------------------
 -- 4. UPDATE condicional com CASE

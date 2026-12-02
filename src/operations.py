@@ -89,7 +89,7 @@ def find_vaccinated_animals(conexao, nome_vacina):
     return resultados
 
 
-# Alias retrocompatível (reports.py antigo usava 'find_vaccined_animals')
+# Alias retrocompatível
 find_vaccined_animals = find_vaccinated_animals
 
 
@@ -212,11 +212,11 @@ def resumo_peso_por_especie(conexao, peso_min, peso_max, minimo_animais):
         cursor.close()
 
 
-# ── Consultas Avançadas (Integrante 3: Conjuntos, Subconsultas, Janela/OLAP) ──
+# ----------------------------------------------------------------------------------------
 
 
 def animais_consulta_e_vacina(conexao):
-    """Retorna animais que possuem consulta E também vacina registrada (INTERSECT)."""
+    """Animais com consulta e vacina registrada (INTERSECT)."""
     sql = """
         SELECT a.id_animal, a.nome, a.especie
         FROM consulta AS c
@@ -236,7 +236,7 @@ def animais_consulta_e_vacina(conexao):
 
 
 def animais_consulta_sem_vacina(conexao):
-    """Retorna animais que tiveram consulta, mas não possuem vacina (EXCEPT)."""
+    """Animais com consulta e sem vacina registrada (EXCEPT)."""
     sql = """
         SELECT a.id_animal, a.nome, a.especie
         FROM consulta AS c
@@ -256,7 +256,7 @@ def animais_consulta_sem_vacina(conexao):
 
 
 def animais_sem_consulta_not_in(conexao):
-    """Lista animais que nunca realizaram consulta (NOT IN com guarda IS NOT NULL)."""
+    """Animais sem consulta (NOT IN)."""
     sql = """
         SELECT id_animal, nome, especie
         FROM animal
@@ -276,7 +276,7 @@ def animais_sem_consulta_not_in(conexao):
 
 
 def animais_acima_peso_especie(conexao, especie, modo="ALL"):
-    """Lista animais com peso maior que ALL ou SOME/ANY da espécie informada."""
+    """Animais com peso acima de ALL ou SOME/ANY da especie."""
     modo_normalizado = str(modo).strip().upper()
     operadores_validos = {"ALL": "ALL", "SOME": "SOME", "ANY": "ANY"}
     if modo_normalizado not in operadores_validos:
@@ -303,7 +303,7 @@ def animais_acima_peso_especie(conexao, especie, modo="ALL"):
 
 
 def clientes_com_animal_vacinado_exists(conexao):
-    """Lista clientes que possuem ao menos um animal vacinado (EXISTS)."""
+    """Clientes com pelo menos um animal vacinado (EXISTS)."""
     sql = """
         SELECT c.id_cliente, c.nome, c.telefone
         FROM cliente AS c
@@ -324,7 +324,7 @@ def clientes_com_animal_vacinado_exists(conexao):
 
 
 def animais_sem_vacina_not_exists(conexao):
-    """Lista animais sem nenhuma vacina registrada (NOT EXISTS)."""
+    """Animais sem vacina registrada (NOT EXISTS)."""
     sql = """
         SELECT a.id_animal, a.nome, a.especie
         FROM animal AS a
@@ -344,7 +344,7 @@ def animais_sem_vacina_not_exists(conexao):
 
 
 def clientes_com_especies_unicas(conexao):
-    """Equivalente PostgreSQL ao predicado UNIQUE: tutores sem espécie repetida."""
+    """Clientes sem repeticao de especie entre seus animais (equivalente UNIQUE)."""
     sql = """
         SELECT c.id_cliente, c.nome
         FROM cliente AS c
@@ -366,7 +366,7 @@ def clientes_com_especies_unicas(conexao):
 
 
 def comparativo_peso_media_escalar(conexao):
-    """Compara peso de cada animal com a média geral (subconsulta escalar + CAST/::)."""
+    """Peso de cada animal comparado a media geral (subconsulta escalar)."""
     sql = """
         SELECT
             nome,
@@ -386,7 +386,7 @@ def comparativo_peso_media_escalar(conexao):
 
 
 def resumo_animais_por_tutor_from(conexao, minimo_animais=1):
-    """Agrupa estatísticas de animais por tutor usando subconsulta no FROM."""
+    """Quantidade e peso medio de animais por tutor (subconsulta no FROM)."""
     sql = """
         SELECT
             c.nome AS tutor,
@@ -413,7 +413,7 @@ def resumo_animais_por_tutor_from(conexao, minimo_animais=1):
 
 
 def resumo_atendimentos_cte(conexao):
-    """Consolida consultas e vacinas por animal usando WITH (CTEs) e COALESCE."""
+    """Total de consultas e vacinas por animal (WITH)."""
     sql = """
         WITH consultas_por_animal AS (
             SELECT id_animal, COUNT(*) AS total_consultas
@@ -445,7 +445,7 @@ def resumo_atendimentos_cte(conexao):
 
 
 def calendario_reforcos_recursivo(conexao, id_animal=None, qtd_reforcos=3):
-    """Projeta reforços anuais de vacinas via WITH RECURSIVE."""
+    """Projeta reforcos anuais de vacina (WITH RECURSIVE)."""
     if isinstance(qtd_reforcos, bool) or not isinstance(qtd_reforcos, int) or qtd_reforcos < 1:
         raise ValueError("qtd_reforcos deve ser um inteiro maior ou igual a 1.")
 
@@ -498,7 +498,7 @@ def calendario_reforcos_recursivo(conexao, id_animal=None, qtd_reforcos=3):
 
 
 def ranking_e_faixas_peso(conexao):
-    """Ranqueia peso por espécie com RANK() OVER e divide em 3 faixas com NTILE(3)."""
+    """Ranking de peso por especie e faixas de porte (RANK e NTILE)."""
     sql = """
         SELECT
             nome,
@@ -518,7 +518,7 @@ def ranking_e_faixas_peso(conexao):
 
 
 def olap_consultas_rollup(conexao):
-    """Totaliza consultas hierarquicamente via ROLLUP, GROUPING() e COALESCE()."""
+    """Total de consultas por clinica e especie (ROLLUP e GROUPING)."""
     sql = """
         SELECT
             CASE
@@ -548,7 +548,7 @@ def olap_consultas_rollup(conexao):
 
 
 def olap_animais_cube(conexao):
-    """Cruza combinações de espécie e sexo via CUBE, GROUPING(), COALESCE() e CAST/::."""
+    """Contagem e peso de animais por especie e sexo (CUBE e GROUPING)."""
     sql = """
         SELECT
             CASE
@@ -578,7 +578,7 @@ def olap_animais_cube(conexao):
 
 
 def buscar_resumo_animal_por_id(conexao, id_animal):
-    """Busca resumo único de um animal por ID via fetchone(), ? e subconsultas escalares."""
+    """Resumo de um animal por ID (fetchone)."""
     sql = """
         SELECT
             a.id_animal,

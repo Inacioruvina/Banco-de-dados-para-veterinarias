@@ -284,15 +284,7 @@ HAVING COUNT(*) >= 2
 ORDER BY total_animais DESC, especie ASC;
 
 
--- =============================================================================
--- PARTE INTEGRANTE 3: CONJUNTOS, SUBCONSULTAS, JANELA E OLAP
--- =============================================================================
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 24. UNION
---     Agenda unificada de contatos de clientes e veterinários com coluna de
---     origem, eliminando duplicatas (UNION ALL manteria repetidos).
--- ─────────────────────────────────────────────────────────────────────────────
+-- 24. UNION - Contatos de clientes e veterinarios
 SELECT nome, telefone, 'Cliente' AS origem
 FROM cliente
 UNION
@@ -300,11 +292,7 @@ SELECT nome, telefone, 'Veterinario' AS origem
 FROM veterinario
 ORDER BY nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 25. EXCEPT (Diferença de conjuntos; INTERSECT já está na seção 4)
---     IDs de animais que tiveram consulta, mas não têm vacina registrada.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 25. EXCEPT - Animais com consulta e sem vacina
 SELECT id_animal
 FROM consulta
 EXCEPT
@@ -312,13 +300,7 @@ SELECT id_animal
 FROM cartao_vacina
 ORDER BY id_animal ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 26. NOT IN (Subconsulta)
---     Animais que nunca realizaram consulta.
---     IMPORTANTE: filtrar IS NOT NULL na subconsulta evita que um NULL
---     anule todo o resultado de NOT IN (lógica de três valores do SQL).
--- ─────────────────────────────────────────────────────────────────────────────
+-- 26. NOT IN - Animais sem consulta
 SELECT id_animal, nome, especie
 FROM animal
 WHERE id_animal NOT IN (
@@ -328,12 +310,7 @@ WHERE id_animal NOT IN (
 )
 ORDER BY nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 27. SOME / ANY (Subconsulta comparativa)
---     Animais com peso maior que pelo menos um cão cadastrado.
---     No PostgreSQL, SOME e ANY são sinônimos exatos.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 27. SOME / ANY - Animais mais pesados que algum cao
 SELECT nome, especie, peso
 FROM animal
 WHERE peso > SOME (
@@ -344,11 +321,7 @@ WHERE peso > SOME (
 )
 ORDER BY peso ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 28. ALL (Subconsulta comparativa)
---     Animais com peso maior que TODOS os gatos cadastrados.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 28. ALL - Animais mais pesados que todos os gatos
 SELECT nome, especie, peso
 FROM animal
 WHERE peso > ALL (
@@ -359,11 +332,7 @@ WHERE peso > ALL (
 )
 ORDER BY peso DESC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 29. EXISTS (Subconsulta correlacionada)
---     Clientes que possuem pelo menos um animal com vacina registrada.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 29. EXISTS - Clientes com animal vacinado
 SELECT c.id_cliente, c.nome, c.telefone
 FROM cliente AS c
 WHERE EXISTS (
@@ -374,11 +343,7 @@ WHERE EXISTS (
 )
 ORDER BY c.nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 30. NOT EXISTS (Subconsulta correlacionada)
---     Animais que ainda não possuem nenhuma vacina registrada.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 30. NOT EXISTS - Animais sem vacina
 SELECT a.id_animal, a.nome, a.especie
 FROM animal AS a
 WHERE NOT EXISTS (
@@ -388,15 +353,7 @@ WHERE NOT EXISTS (
 )
 ORDER BY a.nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 31. UNIQUE (Predicado de subconsulta — nota + equivalente PostgreSQL)
---     O PostgreSQL NÃO implementa o predicado padrão SQL "WHERE UNIQUE (SELECT ...)"
---     (suporta apenas a constraint UNIQUE em tabela, como uq_cliente_cpf e
---     uq_veterinario_crmv em ddl_schema.sql).
---     A consulta abaixo implementa o equivalente em PostgreSQL:
---     clientes cujos animais não repetem espécie (todas as espécies são únicas).
--- ─────────────────────────────────────────────────────────────────────────────
+-- 31. UNIQUE (equivalente) - Clientes sem especie repetida
 SELECT c.id_cliente, c.nome
 FROM cliente AS c
 WHERE NOT EXISTS (
@@ -408,11 +365,7 @@ WHERE NOT EXISTS (
 )
 ORDER BY c.nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 32. Subconsulta escalar no SELECT + CAST() e ::
---     Compara o peso de cada animal com a média geral do rebanho/plantel.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 32. Subconsulta escalar - Peso vs media geral
 SELECT
     nome,
     especie,
@@ -422,11 +375,7 @@ SELECT
 FROM animal
 ORDER BY peso DESC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 33. Subconsulta no FROM (Tabela derivada)
---     Agrupa estatísticas de animais por tutor antes de juntar com cliente.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 33. Subconsulta no FROM - Resumo por tutor
 SELECT
     c.nome AS tutor,
     resumo.qtd_animais,
@@ -442,11 +391,7 @@ JOIN (
 ) AS resumo ON resumo.id_cliente = c.id_cliente
 ORDER BY resumo.qtd_animais DESC, c.nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 34. WITH (CTE - Common Table Expression) + COALESCE()
---     Consolida o total de consultas e vacinas por animal em CTEs separadas.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 34. WITH (CTE) - Consultas e vacinas por animal
 WITH consultas_por_animal AS (
     SELECT id_animal, COUNT(*) AS total_consultas
     FROM consulta
@@ -468,12 +413,7 @@ LEFT JOIN consultas_por_animal AS cpa ON cpa.id_animal = a.id_animal
 LEFT JOIN vacinas_por_animal AS vpa ON vpa.id_animal = a.id_animal
 ORDER BY total_consultas DESC, total_vacinas DESC, a.nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 35. WITH RECURSIVE
---     Projeta recursivamente os próximos 3 reforços anuais de vacinas
---     a partir de proxima_dose (quando informada).
--- ─────────────────────────────────────────────────────────────────────────────
+-- 35. WITH RECURSIVE - Proximos 3 reforcos anuais
 WITH RECURSIVE calendario_reforcos AS (
     SELECT
         cv.id_animal,
@@ -505,12 +445,7 @@ SELECT
 FROM calendario_reforcos
 ORDER BY animal ASC, nome_vacina ASC, numero_reforco ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 36. Funções de Janela — RANK() OVER (...) e NTILE(...)
---     Ranqueia o peso dentro de cada espécie e divide os animais em 3 faixas
---     (tercis) de porte sem colapsar as linhas como faz o GROUP BY.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 36. RANK() e NTILE() - Ranking e faixas de peso
 SELECT
     nome,
     especie,
@@ -520,12 +455,7 @@ SELECT
 FROM animal
 ORDER BY especie ASC, rank_peso_especie ASC, nome ASC;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 37. OLAP — ROLLUP com GROUPING() e COALESCE()
---     Total de consultas hierárquico: (Clínica, Espécie) -> (Clínica) -> Geral.
---     GROUPING(col) = 1 indica linha de subtotal/total gerado pelo ROLLUP.
--- ─────────────────────────────────────────────────────────────────────────────
+-- 37. ROLLUP e GROUPING - Consultas por clinica e especie
 SELECT
     CASE
         WHEN GROUPING(cl.nome) = 1 THEN 'Todas as Clinicas'
@@ -545,12 +475,7 @@ GROUP BY ROLLUP (cl.nome, a.especie)
 ORDER BY GROUPING(cl.nome) ASC, cl.nome ASC NULLS LAST,
          GROUPING(a.especie) ASC, a.especie ASC NULLS LAST;
 
-
--- ─────────────────────────────────────────────────────────────────────────────
--- 38. OLAP — CUBE com GROUPING(), COALESCE(), CAST() e ::
---     Gera todas as combinações de agrupamento entre espécie e sexo:
---     (especie, sexo), (especie), (sexo) e total geral ().
--- ─────────────────────────────────────────────────────────────────────────────
+-- 38. CUBE e GROUPING - Animais por especie e sexo
 SELECT
     CASE
         WHEN GROUPING(especie) = 1 THEN 'Todas as Especies'
@@ -569,7 +494,3 @@ FROM animal
 GROUP BY CUBE (especie, sexo)
 ORDER BY GROUPING(especie) ASC, especie ASC NULLS LAST,
          GROUPING(sexo) ASC, sexo ASC NULLS LAST;
-
--- =============================================================================
--- FIM — Consultas base (1-23) + Consultas avançadas Integrante 3 (24-38)
--- =============================================================================

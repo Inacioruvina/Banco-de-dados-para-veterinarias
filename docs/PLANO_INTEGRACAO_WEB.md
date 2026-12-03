@@ -14,7 +14,7 @@ ler "Regras" + "Contrato da API", pegar a primeira parte com `[ ]` e, ao termina
 5. Não inventar botões, abas, filtros ou campos fora do Figma/do código. Textos exatos estão nas telas do Figma.
 6. Cores/tokens: `web/css/styles.css` (`--bg-app:#090D0B`, `--surface:#111815`, `--elevated:#16201C`, `--border:#1F332B`, `--primary:#10B981`).
 7. Regra do banco: excluir veterinário **não** apaga consultas (`ON DELETE SET NULL`); clínica/animal com consulta → `RESTRICT`.
-8. Validar sempre com: `py -m unittest tests.test_connection tests.test_integrante3 tests.test_sistema_completo tests.test_web_api -v`.
+8. Validar sempre com: `py -m unittest tests.test_connection tests.test_operations tests.test_sistema_completo tests.test_web_api -v`.
 
 ## Arquitetura
 ```

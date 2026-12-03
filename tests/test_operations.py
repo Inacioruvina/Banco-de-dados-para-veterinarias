@@ -13,11 +13,13 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 def _extrair_consultas_avancadas(caminho_sql: Path) -> list[str]:
     """Extrai as consultas SQL das seções 24 a 38 de sql/queries.sql."""
     conteudo = caminho_sql.read_text(encoding="utf-8")
-    marcador = "-- PARTE INTEGRANTE 3:"
-    self_idx = conteudo.find(marcador)
+    marcador_inicio = "-- PARTE INTEGRANTE 3:"
+    marcador_fim = "-- FIM PARTE INTEGRANTE 3"
+    self_idx = conteudo.find(marcador_inicio)
     if self_idx == -1:
         raise AssertionError("Bloco do Integrante 3 não encontrado em sql/queries.sql")
-    bloco = conteudo[self_idx:]
+    fim_idx = conteudo.find(marcador_fim, self_idx)
+    bloco = conteudo[self_idx:fim_idx] if fim_idx != -1 else conteudo[self_idx:]
     linhas_sem_comentario = [
         linha for linha in bloco.splitlines() if not linha.lstrip().startswith("--")
     ]

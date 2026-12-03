@@ -30,63 +30,24 @@ def _ler_int(mensagem: str) -> int:
             print("Entrada invalida! Digite um numero inteiro valido.")
 
 
-def main():
-    try:
-        conexao = get_connection()
-    except (ConnectionError, ValueError) as erro:
-        print(f"Erro ao conectar ao banco de dados: {erro}")
-        return
+# Formatar numero tratando valores nulos
+def _fmt_num(valor, casas=2, sufixo="") -> str:
+    if valor is None:
+        return "N/A"
+    return f"{valor:.{casas}f}{sufixo}"
 
-    try:
-        while True:
-            print("\n" + "=" * 54)
-            print("<<< MENU DE RELATORIOS >>>")
-            print("=" * 54)
-            print("[1]  Buscar animais por peso")
-            print("[2]  Listar consultas por veterinario")
-            print("[3]  Relatorio de consultas por clinica")
-            print("[4]  Buscar animais vacinados")
-            print("[5]  Lista unificada de contatos")
-            print("[6]  Buscar animais por faixa de peso")
-            print("[7]  Relatorio de peso total por cliente")
-            print("[8]  Lista de especies distintas atendidas")
-            print("[9]  Buscar animais por nome")
-            print("[10] Resumo de peso por especie")
-            print("--- Consultas Avancadas (Integrante 3) ---")
-            print("[11] Animais com consulta e vacina (INTERSECT)")
-            print("[12] Animais com consulta sem vacina (EXCEPT)")
-            print("[13] Animais sem consulta (NOT IN)")
-            print("[14] Animais acima do peso da especie (ALL / SOME)")
-            print("[15] Clientes com animal vacinado (EXISTS)")
-            print("[16] Animais sem vacina (NOT EXISTS)")
-            print("[17] Clientes com especies unicas (equivalente UNIQUE)")
-            print("[18] Comparativo peso vs media geral (Escalar + CAST)")
-            print("[19] Resumo por tutor (Subconsulta no FROM)")
-            print("[20] Resumo de atendimentos (WITH / CTE)")
-            print("[21] Calendario de reforcos (WITH RECURSIVE)")
-            print("[22] Ranking e faixas de peso (RANK + NTILE)")
-            print("[23] OLAP consultas clinica/especie (ROLLUP + GROUPING)")
-            print("[24] OLAP animais especie/sexo (CUBE + GROUPING)")
-            print("[25] Ficha resumida de animal por ID (fetchone)")
-            print("[0]  Sair")
-            print("=" * 54)
 
-            opcao = input("Digite a opcao: ").strip()
-
-            match opcao:
-                case "1":
-                    peso = _ler_float("Digite o valor do peso minimo: ")
-                    resultados = operations.buscar_animais_por_peso(conexao, peso)
-
-                    if not resultados:
-                        print(f"Nenhum animal com peso maior que {peso} kg foi encontrado.")
-                    else:
-                        for linha in resultados:
-                            nome, especie, raca, peso_val = linha
-                            print(
-                                f"Nome: {nome} | Especie: {especie} | "
-                                f"Raca: {raca} | Peso: {peso_val}kg"
-                            )
+# Executar relatorio selecionado
+def _executar_opcao(conexao, opcao: str) -> bool:
+    match opcao:
+        case "1":
+            peso = _ler_float("Digite o valor do peso minimo (kg): ")
+            resultados = operations.buscar_animais_por_peso(conexao, peso)
+            if not resultados:
+                print(f"Nenhum animal com peso maior que {peso} kg foi encontrado.")
+            else:
+                for nome, especie, raca, peso_val in resultados:
+                    print(f"Nome: {nome} | Especie: {especie} | Raca: {raca or 'SRD'} | Peso: {_fmt_num(peso_val, 2, 'kg')}")
 
         case "2":
             id_veterinario = _ler_int("Digite o ID do Veterinario: ")

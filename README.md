@@ -43,5 +43,5 @@ py -m src.main
 py -m src.reports
 
 # 3. Executar todos os testes automatizados
-py -m unittest tests.test_connection tests.test_integrante3 tests.test_sistema_completo tests.test_web_api -v
+py -m unittest tests.test_connection tests.test_operations tests.test_sistema_completo tests.test_web_api -v
 ```

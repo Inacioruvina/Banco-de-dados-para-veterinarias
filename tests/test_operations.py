@@ -10,16 +10,14 @@ from src import operations
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 
 
-def _extrair_queries_integrante_3(caminho_sql: Path) -> list[str]:
+def _extrair_consultas_avancadas(caminho_sql: Path) -> list[str]:
     """Extrai as consultas SQL das seções 24 a 38 de sql/queries.sql."""
     conteudo = caminho_sql.read_text(encoding="utf-8")
-    marcador_inicio = "-- PARTE INTEGRANTE 3:"
-    marcador_fim = "-- FIM PARTE INTEGRANTE 3"
-    self_idx = conteudo.find(marcador_inicio)
+    marcador = "-- PARTE INTEGRANTE 3:"
+    self_idx = conteudo.find(marcador)
     if self_idx == -1:
         raise AssertionError("Bloco do Integrante 3 não encontrado em sql/queries.sql")
-    fim_idx = conteudo.find(marcador_fim, self_idx)
-    bloco = conteudo[self_idx:fim_idx] if fim_idx != -1 else conteudo[self_idx:]
+    bloco = conteudo[self_idx:]
     linhas_sem_comentario = [
         linha for linha in bloco.splitlines() if not linha.lstrip().startswith("--")
     ]
@@ -92,7 +90,7 @@ class OperationsUnitTests(unittest.TestCase):
         cursor.fetchone.assert_called_once()
 
 
-class Integrante3PostgresIntegrationTests(unittest.TestCase):
+class OperationsIntegrationTests(unittest.TestCase):
     def test_todas_funcoes_operations_e_queries_sql_executam_no_postgres(self):
         try:
             ctx = connection_module.managed_connection()
@@ -101,7 +99,6 @@ class Integrante3PostgresIntegrationTests(unittest.TestCase):
             self.skipTest(f"PostgreSQL local indisponivel para teste de integracao: {exc}")
 
         try:
-            # 1. Executa todas as 15 funções novas do Integrante 3
             self.assertIsInstance(operations.animais_consulta_e_vacina(conn), list)
             self.assertIsInstance(operations.animais_consulta_sem_vacina(conn), list)
             self.assertIsInstance(operations.animais_sem_consulta_not_in(conn), list)
@@ -122,8 +119,7 @@ class Integrante3PostgresIntegrationTests(unittest.TestCase):
             self.assertIsNotNone(resumo_1)
             self.assertIsNone(operations.buscar_resumo_animal_por_id(conn, -1))
 
-            # 2. Executa todas as 15 consultas SQL (seções 24 a 38) de sql/queries.sql
-            queries = _extrair_queries_integrante_3(PROJECT_ROOT / "sql" / "queries.sql")
+            queries = _extrair_consultas_avancadas(PROJECT_ROOT / "sql" / "queries.sql")
             self.assertEqual(len(queries), 15)
             cur = conn.cursor()
             try:

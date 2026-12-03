@@ -218,9 +218,16 @@ GROUP BY especie_normalizada
 HAVING COUNT(*) >= 2
 ORDER BY total_animais DESC, especie_normalizada ASC;
 
--- PARTE INTEGRANTE 3:
 
--- 24. UNION: contatos de clientes e veterinarios
+-- =============================================================================
+-- PARTE INTEGRANTE 3: CONJUNTOS, SUBCONSULTAS, JANELA E OLAP
+-- =============================================================================
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 24. UNION
+--     Agenda unificada de contatos de clientes e veterinários com coluna de
+--     origem, eliminando duplicatas (UNION ALL manteria repetidos).
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT nome, telefone, 'Cliente' AS origem
 FROM cliente
 UNION
@@ -228,7 +235,11 @@ SELECT nome, telefone, 'Veterinario' AS origem
 FROM veterinario
 ORDER BY nome ASC;
 
--- 25. EXCEPT: animais com consulta e sem vacina
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 25. EXCEPT (Diferença de conjuntos; INTERSECT já está na seção 4)
+--     IDs de animais que tiveram consulta, mas não têm vacina registrada.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT id_animal
 FROM consulta
 EXCEPT
@@ -236,7 +247,13 @@ SELECT id_animal
 FROM cartao_vacina
 ORDER BY id_animal ASC;
 
--- 26. NOT IN: animais sem consulta
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 26. NOT IN (Subconsulta)
+--     Animais que nunca realizaram consulta.
+--     IMPORTANTE: filtrar IS NOT NULL na subconsulta evita que um NULL
+--     anule todo o resultado de NOT IN (lógica de três valores do SQL).
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT id_animal, nome, especie
 FROM animal
 WHERE id_animal NOT IN (
@@ -246,7 +263,12 @@ WHERE id_animal NOT IN (
 )
 ORDER BY nome ASC;
 
--- 27. SOME: animais acima do peso de algum cao
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 27. SOME / ANY (Subconsulta comparativa)
+--     Animais com peso maior que pelo menos um cão cadastrado.
+--     No PostgreSQL, SOME e ANY são sinônimos exatos.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT nome, especie, peso
 FROM animal
 WHERE peso > SOME (
@@ -257,7 +279,11 @@ WHERE peso > SOME (
 )
 ORDER BY peso ASC;
 
--- 28. ALL: animais acima do peso de todos os gatos
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 28. ALL (Subconsulta comparativa)
+--     Animais com peso maior que TODOS os gatos cadastrados.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT nome, especie, peso
 FROM animal
 WHERE peso > ALL (
@@ -268,7 +294,11 @@ WHERE peso > ALL (
 )
 ORDER BY peso DESC;
 
--- 29. EXISTS: clientes com animal vacinado
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 29. EXISTS (Subconsulta correlacionada)
+--     Clientes que possuem pelo menos um animal com vacina registrada.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT c.id_cliente, c.nome, c.telefone
 FROM cliente AS c
 WHERE EXISTS (
@@ -279,7 +309,11 @@ WHERE EXISTS (
 )
 ORDER BY c.nome ASC;
 
--- 30. NOT EXISTS: animais sem vacina
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 30. NOT EXISTS (Subconsulta correlacionada)
+--     Animais que ainda não possuem nenhuma vacina registrada.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT a.id_animal, a.nome, a.especie
 FROM animal AS a
 WHERE NOT EXISTS (
@@ -289,7 +323,15 @@ WHERE NOT EXISTS (
 )
 ORDER BY a.nome ASC;
 
--- 31. Equivalente UNIQUE: clientes sem especie repetida
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 31. UNIQUE (Predicado de subconsulta — nota + equivalente PostgreSQL)
+--     O PostgreSQL NÃO implementa o predicado padrão SQL "WHERE UNIQUE (SELECT ...)"
+--     (suporta apenas a constraint UNIQUE em tabela, como uq_cliente_cpf e
+--     uq_veterinario_crmv em ddl_schema.sql).
+--     A consulta abaixo implementa o equivalente em PostgreSQL:
+--     clientes cujos animais não repetem espécie (todas as espécies são únicas).
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT c.id_cliente, c.nome
 FROM cliente AS c
 WHERE NOT EXISTS (
@@ -301,7 +343,11 @@ WHERE NOT EXISTS (
 )
 ORDER BY c.nome ASC;
 
--- 32. Subconsulta escalar no SELECT: peso vs media geral
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 32. Subconsulta escalar no SELECT + CAST() e ::
+--     Compara o peso de cada animal com a média geral do rebanho/plantel.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     nome,
     especie,
@@ -311,7 +357,11 @@ SELECT
 FROM animal
 ORDER BY peso DESC;
 
--- 33. Subconsulta no FROM: resumo de animais por tutor
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 33. Subconsulta no FROM (Tabela derivada)
+--     Agrupa estatísticas de animais por tutor antes de juntar com cliente.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     c.nome AS tutor,
     resumo.qtd_animais,
@@ -327,7 +377,11 @@ JOIN (
 ) AS resumo ON resumo.id_cliente = c.id_cliente
 ORDER BY resumo.qtd_animais DESC, c.nome ASC;
 
--- 34. WITH (CTE): consultas e vacinas por animal
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 34. WITH (CTE - Common Table Expression) + COALESCE()
+--     Consolida o total de consultas e vacinas por animal em CTEs separadas.
+-- ─────────────────────────────────────────────────────────────────────────────
 WITH consultas_por_animal AS (
     SELECT id_animal, COUNT(*) AS total_consultas
     FROM consulta
@@ -349,7 +403,12 @@ LEFT JOIN consultas_por_animal AS cpa ON cpa.id_animal = a.id_animal
 LEFT JOIN vacinas_por_animal AS vpa ON vpa.id_animal = a.id_animal
 ORDER BY total_consultas DESC, total_vacinas DESC, a.nome ASC;
 
--- 35. WITH RECURSIVE: projecao de reforcos anuais de vacina
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 35. WITH RECURSIVE
+--     Projeta recursivamente os próximos 3 reforços anuais de vacinas
+--     a partir de proxima_dose (quando informada).
+-- ─────────────────────────────────────────────────────────────────────────────
 WITH RECURSIVE calendario_reforcos AS (
     SELECT
         cv.id_animal,
@@ -381,7 +440,12 @@ SELECT
 FROM calendario_reforcos
 ORDER BY animal ASC, nome_vacina ASC, numero_reforco ASC;
 
--- 36. Janela: RANK e NTILE de peso
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 36. Funções de Janela — RANK() OVER (...) e NTILE(...)
+--     Ranqueia o peso dentro de cada espécie e divide os animais em 3 faixas
+--     (tercis) de porte sem colapsar as linhas como faz o GROUP BY.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     nome,
     especie,
@@ -394,7 +458,12 @@ SELECT
 FROM animal
 ORDER BY especie ASC, rank_peso_especie ASC, nome ASC;
 
--- 37. OLAP ROLLUP: consultas por clinica e especie
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 37. OLAP — ROLLUP com GROUPING() e COALESCE()
+--     Total de consultas hierárquico: (Clínica, Espécie) -> (Clínica) -> Geral.
+--     GROUPING(col) = 1 indica linha de subtotal/total gerado pelo ROLLUP.
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     CASE
         WHEN GROUPING(cl.nome) = 1 THEN 'Todas as Clinicas'
@@ -414,7 +483,12 @@ GROUP BY ROLLUP (cl.nome, a.especie)
 ORDER BY GROUPING(cl.nome) ASC, cl.nome ASC NULLS LAST,
          GROUPING(a.especie) ASC, a.especie ASC NULLS LAST;
 
--- 38. OLAP CUBE: animais por especie e sexo
+
+-- ─────────────────────────────────────────────────────────────────────────────
+-- 38. OLAP — CUBE com GROUPING(), COALESCE(), CAST() e ::
+--     Gera todas as combinações de agrupamento entre espécie e sexo:
+--     (especie, sexo), (especie), (sexo) e total geral ().
+-- ─────────────────────────────────────────────────────────────────────────────
 SELECT
     CASE
         WHEN GROUPING(especie) = 1 THEN 'Todas as Especies'
@@ -434,82 +508,6 @@ GROUP BY CUBE (especie, sexo)
 ORDER BY GROUPING(especie) ASC, especie ASC NULLS LAST,
          GROUPING(sexo) ASC, sexo ASC NULLS LAST;
 
--- FIM PARTE INTEGRANTE 3
-
--- 39. Texto e LIKE '_': padronizacao de veterinarios por CRMV
-SELECT
-    UPPER(TRIM(v.nome))                        AS veterinario_maiusculo,
-    LOWER(COALESCE(v.especialidade, 'geral'))  AS especialidade_minuscula,
-    v.crmv,
-    SUBSTRING(v.crmv FROM 6 FOR 2)             AS uf_crmv,
-    REPLACE(COALESCE(v.telefone, ''), '-', '') AS telefone_sem_hifen,
-    LENGTH(TRIM(v.nome))                       AS tamanho_nome
-FROM veterinario AS v
-WHERE v.crmv LIKE 'CRMV-TO ____'
-ORDER BY v.nome ASC;
-
--- 40. Data e hora: idade dos animais (AGE, EXTRACT, DATE_PART)
-SELECT
-    a.nome,
-    a.especie,
-    a.data_de_nascimento,
-    EXTRACT(YEAR FROM AGE(CURRENT_DATE, a.data_de_nascimento))::INTEGER AS idade_anos,
-    DATE_PART('month', AGE(CURRENT_DATE, a.data_de_nascimento))::INTEGER AS idade_meses_extras
-FROM animal AS a
-WHERE a.data_de_nascimento IS NOT NULL
-ORDER BY idade_anos DESC, a.nome ASC;
-
--- 41. Data e hora: volume mensal de consultas (DATE_TRUNC, NOW)
-SELECT
-    DATE_TRUNC('month', c.data_de_atendimento)::DATE AS mes_referencia,
-    EXTRACT(YEAR FROM c.data_de_atendimento)::INTEGER AS ano,
-    cl.nome AS clinica,
-    COUNT(c.id_consulta) AS total_consultas,
-    NOW()::DATE AS data_geracao
-FROM consulta AS c
-JOIN clinica AS cl ON cl.id_clinica = c.id_clinica
-GROUP BY mes_referencia, ano, cl.nome
-ORDER BY mes_referencia DESC, cl.nome ASC;
-
--- 42. Agregacao de texto e array: carteira vacinal consolidada
-SELECT
-    a.id_animal,
-    a.nome AS animal,
-    COALESCE(
-        NULLIF(STRING_AGG(cv.nome_vacina, ', ' ORDER BY cv.data_aplicacao), ''),
-        'Sem vacinas registradas'
-    ) AS vacinas_texto,
-    COALESCE(ARRAY_AGG(cv.nome_vacina ORDER BY cv.data_aplicacao) FILTER (WHERE cv.id_vacina IS NOT NULL), ARRAY[]::VARCHAR[]) AS vacinas_array
-FROM animal AS a
-LEFT JOIN cartao_vacina AS cv ON cv.id_animal = a.id_animal
-GROUP BY a.id_animal, a.nome
-ORDER BY a.nome ASC;
-
--- 43. Janela: linha do tempo de consultas (ROW_NUMBER, DENSE_RANK, LAG, LEAD)
-SELECT
-    a.nome AS animal,
-    c.data_de_atendimento,
-    COALESCE(v.nome, 'Veterinario nao atribuido/removido') AS veterinario,
-    ROW_NUMBER() OVER (PARTITION BY c.id_animal ORDER BY c.data_de_atendimento ASC, c.id_consulta ASC) AS ordem_consulta,
-    DENSE_RANK() OVER (ORDER BY a.peso DESC) AS dense_rank_peso,
-    LAG(c.data_de_atendimento) OVER (PARTITION BY c.id_animal ORDER BY c.data_de_atendimento ASC, c.id_consulta ASC) AS consulta_anterior,
-    LEAD(c.data_de_atendimento) OVER (PARTITION BY c.id_animal ORDER BY c.data_de_atendimento ASC, c.id_consulta ASC) AS proxima_consulta
-FROM consulta AS c
-JOIN animal AS a ON a.id_animal = c.id_animal
-LEFT JOIN veterinario AS v ON v.id_veterinario = c.id_veterinario
-ORDER BY a.nome ASC, c.data_de_atendimento ASC;
-
--- 44. Condicionais: GREATEST e LEAST sobre peso e datas
-SELECT
-    a.nome AS animal,
-    a.peso,
-    LEAST(a.peso, 25.00)       AS peso_teto_25kg,
-    GREATEST(a.peso, 5.00)     AS peso_piso_5kg,
-    MAX(c.data_de_atendimento) AS ultima_consulta,
-    MIN(cv.proxima_dose)       AS proxima_vacina,
-    GREATEST(MAX(c.data_de_atendimento), MIN(cv.proxima_dose)) AS evento_mais_distante
-FROM animal AS a
-LEFT JOIN consulta AS c ON c.id_animal = a.id_animal
-LEFT JOIN cartao_vacina AS cv ON cv.id_animal = a.id_animal
-GROUP BY a.id_animal, a.nome, a.peso
-ORDER BY a.nome ASC;
+-- =============================================================================
+-- FIM — Consultas base (1-23) + Consultas avançadas Integrante 3 (24-38)
+-- =============================================================================

@@ -10,7 +10,7 @@ erDiagram
     cliente {
         int id_cliente PK
         varchar nome
-        varchar cpf
+        varchar cpf UK
         varchar telefone
         text endereco
         int id_clinica FK
@@ -19,7 +19,7 @@ erDiagram
     veterinario {
         int id_veterinario PK
         varchar nome
-        varchar crmv
+        varchar crmv UK
         varchar telefone
         varchar especialidade
         int id_clinica FK
@@ -42,7 +42,7 @@ erDiagram
         text historico_saude
         text alergias
         text observacoes
-        int id_animal FK
+        int id_animal FK,UK
     }
 
     cartao_vacina {
@@ -53,28 +53,30 @@ erDiagram
         date proxima_dose
         text observacoes
         int id_animal FK
-        int id_veterinario FK
+        int id_veterinario FK "nullable (SET NULL)"
     }
 
     consulta {
         int id_consulta PK
         date data_de_atendimento
         time horario
+        status_consulta_enum status
         text motivo
         text diagnostico
         text observacoes
-        int id_animal FK
-        int id_veterinario FK
-        int id_clinica FK
+        timestamp atualizado_em
+        int id_animal FK "RESTRICT"
+        int id_veterinario FK "nullable (SET NULL)"
+        int id_clinica FK "RESTRICT"
     }
 
-    clinica ||--o{ cliente : "atende"
-    clinica ||--o{ veterinario : "emprega"
-    clinica ||--o{ consulta : "sedia"
-    cliente ||--o{ animal : "possui"
-    animal ||--o{ prontuario : "tem"
-    animal ||--o{ cartao_vacina : "recebe vacina"
-    animal ||--o{ consulta : "e atendido em"
-    veterinario ||--o{ cartao_vacina : "aplica"
-    veterinario ||--o{ consulta : "realiza"
+    clinica ||--o{ cliente : "atende (RESTRICT)"
+    clinica ||--o{ veterinario : "emprega (RESTRICT)"
+    clinica ||--o{ consulta : "sedia (RESTRICT)"
+    cliente ||--o{ animal : "possui (CASCADE)"
+    animal ||--|| prontuario : "tem 1:1 (CASCADE)"
+    animal ||--o{ cartao_vacina : "recebe vacina (CASCADE)"
+    animal ||--o{ consulta : "e atendido em (RESTRICT)"
+    veterinario |o--o{ cartao_vacina : "aplica (SET NULL)"
+    veterinario |o--o{ consulta : "realiza (SET NULL)"
 ```

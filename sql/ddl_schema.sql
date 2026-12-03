@@ -1,20 +1,7 @@
--- =============================================================================
--- ddl_schema.sql  |  Banco de dados da clinica veterinaria (PostgreSQL)
--- Execute ANTES de povoamento.sql:
---     psql -U <usuario> -d <banco> -f sql/ddl_schema.sql
---
--- Tabelas (ordem de dependencia das chaves estrangeiras):
---   clinica -> cliente -> animal -> prontuario
---   clinica -> veterinario -> cartao_vacina / consulta
--- O script e idempotente: pode ser executado varias vezes (recria tudo).
--- =============================================================================
+-- ddl_schema.sql - Estrutura do banco da rede veterinaria (Palmas - TO)
 BEGIN;
 
--- -----------------------------------------------------------------------------
--- 1. DROP: ordem inversa das dependencias.
---    As 3 ultimas linhas removem as tabelas no plural da versao antiga do
---    schema (clinicas, clientes, animais), caso existam em algum banco local.
--- -----------------------------------------------------------------------------
+-- 1. Limpeza de tabelas, tipos e dominios existentes
 DROP TABLE IF EXISTS consulta       CASCADE;
 DROP TABLE IF EXISTS cartao_vacina  CASCADE;
 DROP TABLE IF EXISTS prontuario     CASCADE;
@@ -22,76 +9,94 @@ DROP TABLE IF EXISTS animal         CASCADE;
 DROP TABLE IF EXISTS veterinario    CASCADE;
 DROP TABLE IF EXISTS cliente        CASCADE;
 DROP TABLE IF EXISTS clinica        CASCADE;
-DROP TABLE IF EXISTS animais        CASCADE;  -- legado
-DROP TABLE IF EXISTS clientes       CASCADE;  -- legado
-DROP TABLE IF EXISTS clinicas       CASCADE;  -- legado
+DROP TABLE IF EXISTS animais        CASCADE;
+DROP TABLE IF EXISTS clientes       CASCADE;
+DROP TABLE IF EXISTS clinicas       CASCADE;
 
--- -----------------------------------------------------------------------------
--- 2. CREATE TABLE
--- -----------------------------------------------------------------------------
+DROP TYPE   IF EXISTS status_consulta_enum CASCADE;
+DROP DOMAIN IF EXISTS dm_peso_positivo     CASCADE;
+DROP DOMAIN IF EXISTS dm_texto_obrigatorio CASCADE;
 
--- 2.1 clinica
+-- 2. Dominios e tipos
+CREATE DOMAIN dm_texto_obrigatorio AS VARCHAR(128)
+    CHECK (char_length(trim(VALUE)) > 0);
+
+CREATE DOMAIN dm_peso_positivo AS NUMERIC(5,2)
+    CHECK (VALUE > 0);
+
+CREATE TYPE status_consulta_enum AS ENUM ('Agendada', 'Concluida', 'Cancelada');
+
+-- 3. Criacao das tabelas
+
+-- 3.1 clinica
 CREATE TABLE clinica (
     id_clinica  SERIAL PRIMARY KEY,
-    nome        VARCHAR(128) NOT NULL,
+    nome        dm_texto_obrigatorio NOT NULL,
     telefone    VARCHAR(20),
     endereco    TEXT
 );
 
--- 2.2 cliente
---     id_clinica e a FK de cliente: a constraint e adicionada via ALTER TABLE
---     na secao 3 (a coluna ja nasce na posicao final).
+-- 3.2 cliente
 CREATE TABLE cliente (
     id_cliente  SERIAL PRIMARY KEY,
-    nome        VARCHAR(128) NOT NULL,
+    nome        dm_texto_obrigatorio NOT NULL,
     cpf         VARCHAR(14),
     telefone    VARCHAR(20),
     endereco    TEXT,
     id_clinica  INTEGER
 );
 
--- 2.3 veterinario
+-- 3.3 veterinario
 CREATE TABLE veterinario (
     id_veterinario  SERIAL PRIMARY KEY,
-    nome            VARCHAR(128) NOT NULL,
+    nome            dm_texto_obrigatorio NOT NULL,
     crmv            VARCHAR(20),
     telefone        VARCHAR(20),
     especialidade   VARCHAR(50),
     id_clinica      INTEGER NOT NULL
-        REFERENCES clinica (id_clinica) ON DELETE CASCADE
+        CONSTRAINT fk_veterinario_clinica
+        REFERENCES clinica (id_clinica)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
 );
 
--- 2.4 animal
---     especie aceita 'Cão' (acentuado, usado em povoamento.sql) e 'Cao'
---     (sem acento, usado em queries.sql / operations.py), alem de outras
---     especies comuns, para que o CHECK nao bloqueie os INSERTs dos demais.
+-- 3.4 animal
 CREATE TABLE animal (
     id_animal           SERIAL PRIMARY KEY,
-    nome                VARCHAR(128) NOT NULL,
-    especie             VARCHAR(50)  NOT NULL
-        CONSTRAINT chk_animal_especie CHECK (especie IN (
-            'Cão', 'Cao', 'Gato', 'Ave', 'Roedor', 'Coelho',
-            'Réptil', 'Reptil', 'Outro')),
+    nome                dm_texto_obrigatorio NOT NULL,
+    especie             VARCHAR(50) NOT NULL
+        CONSTRAINT chk_animal_especie CHECK (
+            LOWER(TRIM(especie)) IN (
+                'cão', 'cao', 'gato', 'ave', 'roedor', 'coelho',
+                'réptil', 'reptil', 'outro'
+            )
+        ),
     raca                VARCHAR(50),
     sexo                VARCHAR(10),
     data_de_nascimento  DATE,
-    peso                NUMERIC(5,2),
+    peso                dm_peso_positivo,
     id_cliente          INTEGER NOT NULL
-        REFERENCES cliente (id_cliente) ON DELETE CASCADE
+        CONSTRAINT fk_animal_cliente
+        REFERENCES cliente (id_cliente)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 );
 
--- 2.5 prontuario
+-- 3.5 prontuario
 CREATE TABLE prontuario (
     id_prontuario    SERIAL PRIMARY KEY,
-    nome             VARCHAR(128) NOT NULL,
+    nome             dm_texto_obrigatorio NOT NULL,
     historico_saude  TEXT,
     alergias         TEXT,
     observacoes      TEXT,
     id_animal        INTEGER NOT NULL
-        REFERENCES animal (id_animal) ON DELETE CASCADE
+        CONSTRAINT fk_prontuario_animal
+        REFERENCES animal (id_animal)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE
 );
 
--- 2.6 cartao_vacina
+-- 3.6 cartao_vacina
 CREATE TABLE cartao_vacina (
     id_vacina       SERIAL PRIMARY KEY,
     nome_vacina     VARCHAR(100) NOT NULL,
@@ -100,43 +105,58 @@ CREATE TABLE cartao_vacina (
     proxima_dose    DATE,
     observacoes     TEXT,
     id_animal       INTEGER NOT NULL
-        REFERENCES animal (id_animal) ON DELETE CASCADE,
+        CONSTRAINT fk_vacina_animal
+        REFERENCES animal (id_animal)
+        ON DELETE CASCADE
+        ON UPDATE CASCADE,
     id_veterinario  INTEGER
-        REFERENCES veterinario (id_veterinario) ON DELETE CASCADE
+        CONSTRAINT fk_vacina_veterinario
+        REFERENCES veterinario (id_veterinario)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE
 );
 
--- 2.7 consulta
+-- 3.7 consulta
 CREATE TABLE consulta (
     id_consulta          SERIAL PRIMARY KEY,
     data_de_atendimento  DATE NOT NULL,
     horario              TIME WITHOUT TIME ZONE,
+    status               status_consulta_enum NOT NULL DEFAULT 'Agendada',
     motivo               TEXT,
     diagnostico          TEXT,
     observacoes          TEXT,
+    atualizado_em        TIMESTAMP WITHOUT TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
     id_animal            INTEGER NOT NULL
-        REFERENCES animal (id_animal) ON DELETE CASCADE,
-    id_veterinario       INTEGER NOT NULL
-        REFERENCES veterinario (id_veterinario) ON DELETE CASCADE,
+        CONSTRAINT fk_consulta_animal
+        REFERENCES animal (id_animal)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE,
+    id_veterinario       INTEGER
+        CONSTRAINT fk_consulta_veterinario
+        REFERENCES veterinario (id_veterinario)
+        ON DELETE SET NULL
+        ON UPDATE CASCADE,
     id_clinica           INTEGER NOT NULL
-        REFERENCES clinica (id_clinica) ON DELETE CASCADE
+        CONSTRAINT fk_consulta_clinica
+        REFERENCES clinica (id_clinica)
+        ON DELETE RESTRICT
+        ON UPDATE CASCADE
 );
 
--- -----------------------------------------------------------------------------
--- 3. ALTER TABLE
---    Completam as tabelas acima sem alterar as colunas finais (nomes, tipos e
---    ordem continuam exatamente os da especificacao).
--- -----------------------------------------------------------------------------
+-- 4. Restricoes via ALTER TABLE
 
--- 3.1 FK de cliente -> clinica, com exclusao em cascata
+-- 4.1 FK cliente -> clinica
 ALTER TABLE cliente
     ADD CONSTRAINT fk_cliente_clinica
-    FOREIGN KEY (id_clinica) REFERENCES clinica (id_clinica) ON DELETE CASCADE;
+    FOREIGN KEY (id_clinica)
+    REFERENCES clinica (id_clinica)
+    ON DELETE RESTRICT
+    ON UPDATE CASCADE;
 
--- 3.2 Todo cliente pertence a uma clinica
 ALTER TABLE cliente
     ALTER COLUMN id_clinica SET NOT NULL;
 
--- 3.3 Regras de dominio (CHECK) adicionadas depois da criacao das tabelas
+-- 4.2 Restricoes CHECK
 ALTER TABLE animal
     ADD CONSTRAINT chk_animal_sexo
     CHECK (sexo IN ('M', 'F', 'Macho', 'Fêmea', 'Femea'));
@@ -150,6 +170,10 @@ ALTER TABLE animal
     CHECK (data_de_nascimento <= CURRENT_DATE);
 
 ALTER TABLE cartao_vacina
+    ADD CONSTRAINT chk_vacina_nome
+    CHECK (char_length(trim(nome_vacina)) > 0);
+
+ALTER TABLE cartao_vacina
     ADD CONSTRAINT chk_vacina_dose
     CHECK (numero_da_dose > 0);
 
@@ -157,50 +181,46 @@ ALTER TABLE cartao_vacina
     ADD CONSTRAINT chk_vacina_proxima_dose
     CHECK (proxima_dose >= data_aplicacao);
 
--- 3.4 Nome da clinica nao pode ser vazio (NOT NULL ja existe; aqui exigimos texto)
 ALTER TABLE clinica
     ADD CONSTRAINT chk_clinica_nome
     CHECK (char_length(trim(nome)) > 0);
 
--- 3.5 Restrições UNIQUE (Chaves candidatas: CPF e CRMV nao podem repetir)
+-- 4.3 Restricoes UNIQUE
 ALTER TABLE cliente
     ADD CONSTRAINT uq_cliente_cpf UNIQUE (cpf);
 
 ALTER TABLE veterinario
     ADD CONSTRAINT uq_veterinario_crmv UNIQUE (crmv);
 
--- 3.6 Integridade Referêncial com ON UPDATE CASCADE e ON DELETE SET NULL
---  Se um veterinario for desligado (DELETE), o historico da vacina não é
---  apagado: id_veterinario vira NULL automaticamente
+ALTER TABLE prontuario
+    ADD CONSTRAINT uq_prontuario_animal UNIQUE (id_animal);
 
-ALTER TABLE cartao_vacina
-    DROP CONSTRAINT IF EXISTS cartao_vacina_id_veterinario_fkey;
+-- 5. Indices
+CREATE INDEX IF NOT EXISTS idx_animal_nome           ON animal (nome);
+CREATE INDEX IF NOT EXISTS idx_animal_cliente        ON animal (id_cliente);
+CREATE INDEX IF NOT EXISTS idx_animal_especie        ON animal (especie);
+CREATE INDEX IF NOT EXISTS idx_cliente_clinica       ON cliente (id_clinica);
+CREATE INDEX IF NOT EXISTS idx_veterinario_clinica   ON veterinario (id_clinica);
+CREATE INDEX IF NOT EXISTS idx_consulta_data         ON consulta (data_de_atendimento);
+CREATE INDEX IF NOT EXISTS idx_consulta_animal       ON consulta (id_animal);
+CREATE INDEX IF NOT EXISTS idx_consulta_veterinario  ON consulta (id_veterinario);
+CREATE INDEX IF NOT EXISTS idx_consulta_clinica      ON consulta (id_clinica);
+CREATE INDEX IF NOT EXISTS idx_vacina_animal         ON cartao_vacina (id_animal);
+CREATE INDEX IF NOT EXISTS idx_vacina_veterinario    ON cartao_vacina (id_veterinario);
+CREATE INDEX IF NOT EXISTS idx_vacina_proxima_dose   ON cartao_vacina (proxima_dose);
 
-ALTER TABLE cartao_vacina
-    ADD CONSTRAINT fk_vacina_veterinario
-    FOREIGN KEY (id_veterinario)
-    REFERENCES veterinario (id_veterinario)
-    ON DELETE SET NULL
-    ON UPDATE CASCADE;
+CREATE UNIQUE INDEX IF NOT EXISTS idx_uq_consulta_agenda_vet
+    ON consulta (id_veterinario, data_de_atendimento, horario)
+    WHERE id_veterinario IS NOT NULL
+      AND horario IS NOT NULL
+      AND status <> 'Cancelada';
 
--- 3.7 Índices (CREATE INDEX) para otimizar buscas e filtros frequentes
-
-CREATE INDEX IF NOT EXISTS idx_animal_nome ON animal (nome);
-CREATE INDEX IF NOT EXISTS idx_consulta_data ON consulta (data_de_atendimento);
-CREATE INDEX IF NOT EXISTS idx_cliente_clinica ON cliente (id_clinica);
-
--- -----------------------------------------------------------------------------
--- 4. UPDATE condicional com CASE
---    Classifica a situacao de cada dose de vacina que ainda nao tem observacao.
---    Pode ser reexecutado depois de povoamento.sql: so atualiza linhas com
---    observacoes IS NULL e nao faz nada se a tabela estiver vazia.
--- -----------------------------------------------------------------------------
+-- 6. Classificacao inicial de vacinas sem observacao
 UPDATE cartao_vacina
 SET observacoes = CASE
-        WHEN proxima_dose IS NULL                        THEN 'Esquema vacinal concluido'
-        WHEN proxima_dose <  CURRENT_DATE                THEN 'Dose atrasada - reagendar'
-        WHEN proxima_dose <= CURRENT_DATE + INTERVAL '30 days'
-                                                         THEN 'Dose proxima - avisar tutor'
+        WHEN proxima_dose IS NULL                              THEN 'Esquema vacinal concluido'
+        WHEN proxima_dose <  CURRENT_DATE                      THEN 'Dose atrasada - reagendar'
+        WHEN proxima_dose <= CURRENT_DATE + INTERVAL '30 days' THEN 'Dose proxima - avisar tutor'
         ELSE 'Vacinacao em dia'
     END
 WHERE observacoes IS NULL;

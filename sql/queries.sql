@@ -86,7 +86,13 @@ FROM animal AS a
 JOIN consulta AS c ON c.id_animal = a.id_animal
 ORDER BY a.especie ASC;
 
--- 10. ASSERTION: nao suportado pelo PostgreSQL (substituido por CHECK e TRIGGER)
+-- 10. Regra de integridade para evitar choque de horario
+-- O PostgreSQL nao implementa CREATE ASSERTION.
+SELECT indexname, indexdef
+FROM pg_indexes
+WHERE schemaname = 'public'
+  AND tablename = 'consulta'
+  AND indexname = 'idx_uq_consulta_agenda_vet';
 
 -- 11. Subconsulta IN: animais vacinados com Anti-Rabica
 SELECT nome, especie
